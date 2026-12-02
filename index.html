@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Interactive simulation of money flows across stakeholders in the U.S. prescription drug system.">
+<title>Beyond PBMs Simulator</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work, presented at a poster session; opened on phones from a QR code
+   IDEA a pharmacy ledger: one prescription's dollars traced between five stakeholders
+   PICTURE live money-flow map, arrow width = dollars, coloured by system
+   COLOUR deep teal header, white cards on a cool grey ground; coral = today's PBM, slate = reformed, teal = alternative
+   TYPE Plus Jakarta Sans 800 display + Plus Jakarta Sans text
+   LAYOUT laptop: header with finding + totals; controls card left, map and outcomes right. phone: title, totals, map, controls, outcomes */
+:root{color-scheme:light dark;--bg:light-dark(#f3f6f7,#0c1315);--card:light-dark(#ffffff,#152024);--ink:light-dark(#0f1d22,#e8f0f1);--mut:light-dark(#566a71,#9db0b5);--line:light-dark(#dde5e8,#29393e);--soft:light-dark(#eef3f4,#1b2a2f);--hd:#0b3a3d;--hd2:#0f4d50;--mint:#8ff0cf;--cur:light-dark(#e2553a,#ff7a5c);--ref:light-dark(#8693a5,#94a1b3);--alt:light-dark(#0f9f80,#34d2ad);--sav:var(--alt);--cost:var(--cur);--sh:0 1px 2px rgba(15,29,34,.06),0 6px 20px rgba(15,29,34,.06)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{position:relative;overflow:hidden;background:radial-gradient(1200px 500px at 85% -10%,var(--hd2),transparent 60%),var(--hd);color:#eaf6f4;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + clamp(28px,5vw,56px))}
+header .pills{position:absolute;right:-40px;top:-30px;width:min(46vw,520px);height:320px;opacity:.16;pointer-events:none}
+header .wrap{position:relative}
+.kick{display:inline-block;font-size:14px;font-weight:600;color:var(--mint);margin-bottom:10px}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;letter-spacing:-.025em;margin:0 0 10px;font-weight:800;max-width:18ch}
+h2{font-size:clamp(22px,2.6vw,28px);line-height:1.15;letter-spacing:-.015em;margin:0 0 10px;font-weight:800}
+h3{font-size:17px;margin:0 0 8px;font-weight:700}
+p{margin:0 0 10px}
+.lede{color:var(--mut);max-width:62ch;margin-bottom:18px}
+header .lede{color:#b8d4d1}
+.find{font-size:clamp(18px,2.1vw,22px);line-height:1.4;font-weight:600;max-width:68ch;margin:0 0 20px;color:#fff}
+.find b{background:var(--mint);color:#0b3a3d;padding:1px 7px;border-radius:6px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:720px){.kpis{grid-template-columns:repeat(var(--n,4),minmax(0,1fr))}}
+.kpi{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:14px 16px;border-top:4px solid var(--c,rgba(255,255,255,.3))}
+.kpi.cur{--c:#ff7a5c}.kpi.ref{--c:#a9b4c4}.kpi.alt{--c:var(--mint)}
+.kpi.d{background:#fff;color:#0b3a3d;border-color:#fff}
+.kpi span{display:block;font-size:14px;color:#b8d4d1}
+.kpi.d span{color:#3d5f60}
+.kpi strong{display:block;font-size:clamp(22px,3vw,30px);font-weight:800;letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:18px}
+.seg{display:inline-flex;flex-wrap:wrap;gap:3px;background:var(--soft);border-radius:999px;padding:4px}
+.seg button{font:inherit;font-size:15px;font-weight:600;background:transparent;color:var(--mut);border:0;padding:8px 14px;min-height:40px;border-radius:999px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.seg button:hover:not([aria-pressed=true]){color:var(--ink)}
+header .seg{background:rgba(255,255,255,.1)}
+header .seg button{color:#cfe6e3}
+header .seg button[aria-pressed=true]{background:#fff;color:#0b3a3d}
+#viewSeg button[data-v=cur][aria-pressed=true]{background:var(--cur);color:#fff}
+#viewSeg button[data-v=ref][aria-pressed=true]{background:var(--ref);color:#fff}
+#viewSeg button[data-v=alt][aria-pressed=true]{background:var(--alt);color:#fff}
+.seg button:focus-visible,input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--alt);outline-offset:2px}
+.lab{font-size:14px;color:var(--mut)}
+header .lab{color:#b8d4d1}
+.sticky{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--hd);color:#fff;font-size:15px;padding:9px max(5vw,16px);font-weight:600;box-shadow:0 2px 10px rgba(0,0,0,.2)}
+@media(min-width:960px){.sticky{display:none}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(16px,2.4vw,26px);box-shadow:var(--sh)}
+main.band{display:grid;gap:22px;grid-template-areas:"flow" "ctl" "out"}
+@media(min-width:960px){main.band{grid-template-columns:minmax(300px,370px) minmax(0,1fr);grid-template-areas:"ctl flow" "ctl out";column-gap:24px;row-gap:24px;max-width:calc(1240px + 10vw);margin:0 auto}aside{position:sticky;top:16px;align-self:start;max-height:calc(100vh - 32px);overflow-y:auto}}
+#flowSec{grid-area:flow}aside{grid-area:ctl}#outSec{grid-area:out}
+.fig{position:relative;height:420px;margin:14px 0 10px;border-radius:14px;background:var(--soft);background-image:radial-gradient(var(--line) 1px,transparent 1.2px);background-size:18px 18px}
+@media(max-width:560px){.fig{height:460px}}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{paint-order:stroke;stroke:var(--soft);stroke-width:7px;stroke-linejoin:round;fill:var(--ink);font-family:"Plus Jakarta Sans",system-ui,sans-serif}
+.node rect{fill:var(--card);stroke:var(--line);stroke-width:1;filter:drop-shadow(0 2px 4px rgba(15,29,34,.12))}
+.node text{stroke:var(--card)}
+.node .bar{stroke:none;filter:none}
+.node text.nm{font-weight:700;font-size:14px}.node text.sb{font-size:13px;fill:var(--mut)}
+.edge{fill:none;stroke:var(--sys);stroke-linecap:round;opacity:.9}.head{fill:var(--sys)}
+.edge.zero{stroke:var(--mut);stroke-dasharray:4 6;opacity:.6}
+.el{font-size:13px}.el.v{font-weight:800;font-size:14px}.el.m{fill:var(--mut)}
+.flows{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:2px 24px;font-size:15px;margin:0;padding:0;list-style:none}
+.flows li{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:6px 0}
+.flows b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.note{font-size:14px;color:var(--mut);margin-top:12px}
+.note strong{color:var(--ink)}
+.callout{background:var(--soft);border-radius:12px;padding:12px 14px;border-left:4px solid var(--sys,var(--alt))}
+.presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0 8px}
+.presets button{font:inherit;font-size:15px;font-weight:700;text-align:left;background:var(--soft);color:var(--ink);border:1.5px solid transparent;padding:10px 12px;min-height:46px;border-radius:12px;cursor:pointer}
+.presets button:hover{border-color:var(--line)}
+.presets button[aria-pressed=true]{background:var(--card);border-color:var(--alt);box-shadow:0 0 0 3px color-mix(in srgb,var(--alt) 18%,transparent)}
+.pnote{font-size:14px;color:var(--mut);margin-bottom:6px}
+fieldset{border:0;border-top:1px solid var(--line);margin:16px 0 0;padding:14px 0 0}
+legend{font-weight:800;font-size:13px;padding:0 8px 0 0;color:var(--alt)}
+.ctl{margin:6px 0 14px}
+.ctl .top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ctl label{font-size:15px;line-height:1.3;font-weight:600}
+.ctl .num{display:flex;align-items:center;gap:4px;font-size:14px;color:var(--mut);white-space:nowrap}
+.ctl input[type=number]{font:inherit;font-size:16px;font-weight:600;width:6.2em;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
+.ctl small{display:block;font-size:13px;color:var(--mut);line-height:1.35;margin-top:2px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:30px;background:transparent;margin:2px 0 0;cursor:pointer;--p:50%}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:linear-gradient(90deg,var(--alt) var(--p),var(--line) var(--p))}
+input[type=range]::-moz-range-track{height:6px;border-radius:6px;background:var(--line)}
+input[type=range]::-moz-range-progress{height:6px;border-radius:6px;background:var(--alt)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid var(--alt);margin-top:-8px;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid var(--alt)}
+select{font:inherit;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--ink);width:100%}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:15px;margin:8px 0}
+.chk input{width:20px;height:20px;margin-top:2px;accent-color:var(--alt)}
+.reset{font:inherit;font-size:15px;font-weight:700;margin-top:10px;width:100%;background:var(--soft);border:1px solid var(--line);color:var(--ink);padding:10px 14px;min-height:46px;border-radius:12px;cursor:pointer}
+.reset:hover{border-color:var(--mut)}
+.bars{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px 28px;margin-top:10px}
+.brow{padding:12px 0;border-top:1px solid var(--line)}
+.brow h4{margin:0 0 8px;font-size:15px;font-weight:700}
+.bl{display:grid;grid-template-columns:6.5em minmax(0,1fr) auto;gap:8px;align-items:center;font-size:14px;margin:4px 0}
+.bl .t{height:14px;position:relative;background:var(--soft);border-radius:7px}
+.bl .t i{position:absolute;left:0;top:0;bottom:0;display:block;border-radius:7px}
+.bl .v{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:700;min-width:5.5em;text-align:right}
+.c-cur{background:var(--cur)}.c-ref{background:var(--ref)}.c-alt{background:var(--alt)}
+.bl .t i.n{background-image:repeating-linear-gradient(45deg,transparent 0 3px,var(--card) 3px 5px)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mut);margin:6px 0}
+.legend i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;border-radius:4px}
+.two{display:grid;gap:28px}
+@media(min-width:760px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
+th:first-child,td:first-child{text-align:left}
+thead th{font-weight:700;font-size:14px;color:var(--mut);border-bottom:1px solid var(--line)}
+td{font-variant-numeric:tabular-nums}
+tr.tot td{font-weight:800;background:var(--soft)}
+.div{display:grid;gap:8px;margin-top:8px}
+.dv{display:grid;grid-template-columns:minmax(7em,11em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px}
+.dv .t{position:relative;height:14px;background:linear-gradient(var(--mut),var(--mut)) no-repeat 50% 0/1px 100%}
+.dv .t i{position:absolute;top:0;bottom:0;display:block;border-radius:4px}
+.dv .v{white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums;min-width:5.5em;text-align:right}
+.dv.sum{border-top:1px solid var(--line);padding-top:10px;font-weight:800}
+.dn{background:var(--sav)}.up{background:var(--cost)}
+.keys{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut);margin-top:10px}
+.keys i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+section.sens .wrap{display:grid;gap:22px}
+.sfig{position:relative;height:320px;margin-top:8px}
+.sfig>svg{position:absolute;inset:0;width:100%;height:100%}
+.sfig text{stroke:var(--card)}
+.ax{stroke:var(--line)}.zl{stroke:var(--mut);stroke-width:1.2;stroke-dasharray:3 4}
+.ln{fill:none;stroke-width:2;stroke:var(--ref)}.ln.main{stroke:var(--alt);stroke-width:4}
+.area{fill:var(--alt);opacity:.1}
+.big{font-size:clamp(48px,7vw,72px);font-weight:800;letter-spacing:-.04em;line-height:1;color:var(--alt)}
+.torn{display:grid;gap:4px;margin-top:10px}
+.tr{display:grid;grid-template-columns:minmax(8em,12em) minmax(0,1fr);gap:10px;align-items:center;font-size:14px}
+.tr .t{position:relative;height:20px}
+.tr .t i{position:absolute;top:3px;bottom:3px;display:block;background:var(--alt);border-radius:5px;opacity:.85}
+.tr .t s{position:absolute;top:-2px;bottom:-2px;width:1px;background:var(--mut)}
+.tr .t u{position:absolute;top:-2px;bottom:-2px;width:4px;border-radius:2px;background:var(--ink)}
+.src li{margin-bottom:6px}
+a{color:var(--alt);font-weight:600}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:700}
+pre{overflow-x:auto;background:var(--soft);border-radius:10px;padding:12px;font-size:13.5px;line-height:1.5}
+footer{font-size:14px;color:var(--mut)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+</head>
+<body>
+
+<header class="band">
+  <svg class="pills" viewBox="0 0 520 320" aria-hidden="true"><g fill="none" stroke="#8ff0cf" stroke-width="3"><rect x="40" y="40" width="200" height="72" rx="36" transform="rotate(-25 140 76)"/><line x1="140" y1="30" x2="140" y2="122" transform="rotate(-25 140 76)"/><rect x="270" y="120" width="220" height="80" rx="40" transform="rotate(18 380 160)"/><line x1="380" y1="110" x2="380" y2="210" transform="rotate(18 380 160)"/><circle cx="150" cy="230" r="48"/><line x1="102" y1="230" x2="198" y2="230"/><circle cx="440" cy="40" r="26"/></g></svg>
+  <div class="wrap">
+    <span class="kick">CIS 7000 final project · interactive simulation</span>
+    <h1>Beyond PBMs: follow the money on one prescription</h1>
+    <p class="lede">Compare today's PBM system, a reformed PBM, and an alternative that hands PBM functions to separate entities. Change any assumption and every figure below updates.</p>
+    <p class="find" id="find">Loading the simulation…</p>
+    <div class="kpis" id="kpis"></div>
+    <div class="toolbar">
+      <span class="lab">Show amounts</span>
+      <div class="seg" id="unitSeg"><button data-v="rx" aria-pressed="true">Per prescription</button><button data-v="yr" aria-pressed="false" id="yrBtn">Per year</button></div>
+      <span class="lab">Compare alternative with</span>
+      <div class="seg" id="baseSeg"><button data-v="cur" aria-pressed="true">Current</button><button data-v="ref" aria-pressed="false">Reformed PBM</button></div>
+    </div>
+  </div>
+</header>
+<div class="sticky" id="stick" aria-live="polite"></div>
+
+<main class="band">
+  <section id="flowSec" class="card">
+    <h2>Money flows</h2>
+    <div class="seg" id="viewSeg"><button data-v="cur" aria-pressed="true">Current PBM</button><button data-v="ref" aria-pressed="false">Reformed PBM</button><button data-v="alt" aria-pressed="false">Alternative</button></div>
+    <div class="fig" id="flow" role="img" aria-label="Money flow diagram between manufacturer, insurer, PBM or administrator, pharmacy and patient"></div>
+    <ul class="flows" id="flowList"></ul>
+    <p class="note callout" id="flowNote"></p>
+  </section>
+
+  <aside id="ctl" class="card">
+    <h2>Assumptions</h2>
+    <p class="lab">Drug category</p>
+    <div class="presets" id="presets"></div>
+    <p class="pnote" id="pnote"></p>
+    <div id="fields"></div>
+    <button class="reset" id="reset">Reset to category defaults</button>
+  </aside>
+
+  <section id="outSec" class="card">
+    <h2>Stakeholder outcomes</h2>
+    <div class="legend" id="legend"></div>
+    <label class="chk"><input type="checkbox" id="showRef" checked> Include the reformed PBM system</label>
+    <div class="bars" id="bars"></div>
+    <div class="two" style="margin-top:32px">
+      <div>
+        <h3 id="decTitle">Where the change comes from</h3>
+        <p class="note" style="margin-top:0">Total spending changes only when money stops reaching an intermediary, a pharmacy or a manufacturer. Moves between patients and insurers are redistribution.</p>
+        <div class="div" id="dec"></div>
+        <div class="div" id="pay" style="margin-top:16px"></div>
+        <div class="keys"><span><i class="dn"></i>Less money</span><span><i class="up"></i>More money</span></div>
+      </div>
+      <div>
+        <h3>Ledger</h3>
+        <div class="scroll"><table id="tbl"></table></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<section class="band sens" style="padding-top:0">
+  <div class="wrap card">
+    <h2 id="sensTitle">Sensitivity: when does the alternative still win?</h2>
+    <p class="lede" style="margin-bottom:8px">The alternative's two big unknowns are how much discount a new purchasing entity can win without a PBM, and what the reallocated functions cost to run.</p>
+    <div class="two">
+      <div>
+        <h3>Savings against negotiating power</h3>
+        <div class="legend" id="beLeg"></div>
+        <div class="sfig" id="be"></div>
+        <p class="note" id="beNote"></p>
+      </div>
+      <div>
+        <h3>Robustness across 1,500 random scenarios</h3>
+        <p class="note" style="margin-top:0">Every price, rebate and fee drawn independently within ±30% of the current settings.</p>
+        <div class="big" id="robBig"></div>
+        <p id="robTxt"></p>
+        <h3 style="margin-top:18px">Which assumption matters most</h3>
+        <p class="note" style="margin-top:0">Savings per prescription when each input moves ±25% on its own. Dark tick: current setting.</p>
+        <div class="torn" id="torn"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap two card">
+    <div>
+      <h2>Data and assumptions</h2>
+      <p>The model works at the level of one 30-day prescription and scales by prescription volume. It does not predict how stakeholders would change behaviour; it shows who gains and loses under the numbers you set.</p>
+      <p>Category defaults are illustrative. The specialty generic case uses the FTC's imatinib figures (commercial plans, 2021, per 30-day prescription). Rebates and spreads are confidential, so they are adjustable assumptions, not data.</p>
+      <ul class="src">
+        <li><a href="https://data.medicaid.gov/nadac">National Average Drug Acquisition Cost (NADAC)</a>: pharmacy acquisition cost</li>
+        <li><a href="https://data.cms.gov/summary-statistics-on-use-and-payments/medicare-medicaid-spending-by-drug/medicare-part-d-spending-by-drug">CMS Medicare Part D Spending by Drug</a>: list-price and utilisation patterns</li>
+        <li>FTC PBM Interim Staff Reports (2024, 2025): spread pricing and affiliated-pharmacy markups, Appendix A benchmarks</li>
+        <li>AlphaSense expert interviews (19, 2024–2026): transaction structure between stakeholders</li>
+      </ul>
+    </div>
+    <div>
+      <h3>How each system is modelled</h3>
+      <div class="scroll"><table class="stack">
+        <thead><tr><th>Element</th><th>Current</th><th>Reformed</th><th>Alternative</th></tr></thead>
+        <tbody>
+          <tr><td>Rebates</td><td>Partly passed through</td><td>100% passed through</td><td>Negotiated discount paid to purchaser</td></tr>
+          <tr><td>Spread</td><td>Kept by PBM</td><td>None</td><td>None</td></tr>
+          <tr><td>Admin pay</td><td>Per-claim fee</td><td>Flat fee</td><td>Cost of administrator and clinical committee</td></tr>
+          <tr><td>Pharmacy paid</td><td>Set by PBM</td><td>Set by PBM</td><td>Acquisition cost + dispensing fee</td></tr>
+          <tr><td>Cost-sharing basis</td><td>List price</td><td>List price</td><td>Net price (toggle)</td></tr>
+        </tbody>
+      </table></div>
+      <details>
+        <summary>Equations</summary>
+<pre>rebate      = list × rebate%
+patient     = cost-sharing on basis, capped at pharmacy price
+Current / reformed
+  insurer   = reimbursement + spread − patient + fee − rebate × pass-through
+  PBM       = spread + fee + rebate × (1 − pass-through)
+Alternative
+  discount  = rebate × negotiating power
+  pharmacy  = acquisition + dispensing fee
+  insurer   = pharmacy − patient + admin cost − discount
+Pharmacy margin = pharmacy paid − acquisition
+Manufacturer net = acquisition − rebate or discount
+Total = patient + insurer
+      = pharmacy margin + intermediary pay + manufacturer net</pre>
+        <p class="note">Wholesaler margins are folded into acquisition cost. Because total spending equals what pharmacies, intermediaries and manufacturers keep, cost-sharing design changes who pays but never the total.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<footer class="band"><div class="wrap">CIS 7000 final project: Chris Magsino, Alicia Zhang, Kah Kheng Gan, Fred Zhang, Kohav Dantara. An educational model, not a forecast or pricing advice.</div></footer>
+
+<script>
+{
+const PRE={
+ generic:{name:'Generic',note:'A common generic. The PBM earns a spread over a low pharmacy reimbursement; no manufacturer rebate.',L:30,A:4,R:7,reb:0,pt:85,spread:2.2,fee:1.5,flat:2,power:100,adm:1.5,disp:10.5,cs:'copay',copay:5,coins:25,net:true,N:20000},
+ brand:{name:'Brand',note:'A rebated brand drug. Coinsurance is charged on the pre-rebate list price.',L:600,A:585,R:592,reb:35,pt:85,spread:4,fee:2.5,flat:4,power:90,adm:4,disp:10.5,cs:'coins',copay:40,coins:25,net:true,N:5000},
+ sgen:{name:'Specialty generic',note:'Imatinib-like. FTC (2025): PBM-affiliated pharmacies were paid about $4,433 against a NADAC of $144 per 30-day prescription.',L:4500,A:144,R:4433,reb:0,pt:85,spread:0,fee:3,flat:4,power:100,adm:6,disp:75,cs:'coins',copay:100,coins:20,net:true,N:300},
+ sbrand:{name:'Specialty brand',note:'A high-cost rebated biologic. Rebates are large and mostly passed through.',L:7000,A:6830,R:6860,reb:40,pt:90,spread:0,fee:4,flat:6,power:90,adm:8,disp:50,cs:'coins',copay:150,coins:20,net:true,N:300}
+};
+const $=s=>document.querySelector(s);
+let pk='brand',S={...PRE.brand},view='cur',unit='rx',base='cur',showRef=true;
+const priceMax=p=>p.L*2.5;
+const F=[
+ {g:'Prices'},
+ {k:'L',l:'Drug list price',u:'$',max:priceMax,h:'Pre-rebate list price (WAC); basis for coinsurance today'},
+ {k:'A',l:'Pharmacy acquisition cost',u:'$',max:priceMax,h:'What the pharmacy pays, e.g. NADAC'},
+ {k:'R',l:'Pharmacy reimbursement today',u:'$',max:priceMax,h:'Amount the PBM pays the pharmacy, including patient share'},
+ {g:'Rebates'},
+ {k:'reb',l:'Manufacturer rebate',u:'%',max:()=>70,st:1,h:'Share of list price paid back by the manufacturer'},
+ {k:'pt',l:'Rebate pass-through to insurer',u:'%',max:()=>100,st:1},
+ {g:'PBM compensation'},
+ {k:'spread',l:'Spread per prescription',u:'$',max:p=>Math.max(20,p.L*.2),h:'Insurer charge minus pharmacy payment'},
+ {k:'fee',l:'PBM admin fee',u:'$',max:()=>25,st:.25},
+ {k:'flat',l:'Reformed PBM flat fee',u:'$',max:()=>40,st:.25,h:'Replaces spread and retained rebates in the reformed system'},
+ {g:'Alternative framework'},
+ {k:'power',l:'Negotiating power',u:'%',min:30,max:()=>150,st:1,h:"Discount won without a PBM, as a % of today's rebate"},
+ {k:'adm',l:'Cost of reallocated functions',u:'$',max:()=>50,st:.25,h:'Claims processing, clinical committee and administration, per prescription'},
+ {k:'disp',l:'Pharmacy dispensing fee',u:'$',max:()=>150,st:.5,h:'Paid on top of acquisition cost (cost-plus)'},
+ {g:'Patient cost-sharing'},
+ {sel:1},
+ {k:'copay',l:'Copay',u:'$',max:p=>Math.max(50,p.L*.3),st:1,show:p=>p.cs==='copay'},
+ {k:'coins',l:'Coinsurance',u:'%',max:()=>60,st:1,show:p=>p.cs==='coins'},
+ {chk:1},
+ {g:'Scale'},
+ {k:'N',l:'Prescriptions per year',u:'Rx',min:100,max:()=>100000,st:100}
+];
+const stepOf=(f,p)=>f.st||(p.L>=1000?10:p.L>=100?1:.5);
+function fmt(v,d){const a=Math.abs(v),s=v<-0.004?'−':'';if(a>=1e6)return s+'$'+(a/1e6).toFixed(a>=1e7?1:2)+'M';if(a>=1e4)return s+'$'+(a/1e3).toFixed(a>=1e5?0:1)+'k';if(a>=100||d===0)return s+'$'+Math.round(a).toLocaleString('en-US');return s+'$'+a.toFixed(2)}
+const sg=v=>(v>0.004?'+':'')+fmt(v);
+const K=()=>unit==='yr'?S.N:1;
+const per=()=>unit==='yr'?`per year across ${S.N.toLocaleString('en-US')} prescriptions`:'per prescription';
+
+function sim(p){
+ const reb=p.L*p.reb/100;
+ const pay=(b,cap)=>Math.max(0,Math.min(p.cs==='copay'?p.copay:p.cs==='coins'?b*p.coins/100:b,cap));
+ const pbm=(sp,pt,fee)=>{const C=pay(p.L,p.R),passed=reb*Math.min(pt,100)/100,ins=p.R+sp-C+fee-passed;return{C,ins,phRev:p.R,phM:p.R-p.A,man:p.A-reb,mid:sp+fee+reb-passed,tot:C+ins,reb,passed,toPh:p.R-C,toMid:p.R+sp-C+fee}};
+ const disc=reb*p.power/100,pos=p.A+p.disp,C=pay(p.net?Math.max(0,pos-disc):p.L,pos),ins=pos-C+p.adm-disc;
+ return{cur:pbm(p.spread,p.pt,p.fee),ref:pbm(0,100,p.flat),alt:{C,ins,phRev:pos,phM:p.disp,man:p.A-disc,mid:p.adm,tot:C+ins,disc,toPh:pos-C}};
+}
+const sav=p=>{const r=sim(p);return r[base].tot-r.alt.tot};
+const NAME={cur:'Current PBM',ref:'Reformed PBM',alt:'Alternative'};
+
+function buildCtl(){
+ $('#presets').innerHTML=Object.entries(PRE).map(([k,v])=>`<button data-k="${k}" aria-pressed="${k===pk}">${v.name}</button>`).join('');
+ $('#pnote').textContent=PRE[pk].note;
+ let h='',open=false;
+ F.forEach(f=>{
+  if(f.g){h+=(open?'</fieldset>':'')+`<fieldset><legend>${f.g}</legend>`;open=true;return}
+  if(f.sel){h+=`<div class="ctl"><label for="cs">Cost-sharing approach</label><select id="cs"><option value="copay">Flat copay</option><option value="coins">Coinsurance</option><option value="ded">Deductible (patient pays full price)</option></select></div>`;return}
+  if(f.chk){h+=`<label class="chk"><input type="checkbox" id="net"> In the alternative, charge cost-sharing on the net (post-discount) price</label>`;return}
+  const mx=f.max(PRE[pk]),st=stepOf(f,PRE[pk]);
+  h+=`<div class="ctl" id="w-${f.k}"><div class="top"><label for="r-${f.k}">${f.l}</label><span class="num">${f.u==='$'?'$':''}<input type="number" id="n-${f.k}" step="${st}" min="${f.min||0}">${f.u!=='$'?f.u:''}</span></div><input type="range" id="r-${f.k}" min="${f.min||0}" max="${mx}" step="${st}" aria-label="${f.l}">${f.h?`<small>${f.h}</small>`:''}</div>`;
+ });
+ $('#fields').innerHTML=h+'</fieldset>';
+ syncCtl();
+}
+function fill(r){const mn=+r.min,mx=+r.max;r.style.setProperty('--p',Math.max(0,Math.min(100,(r.value-mn)/((mx-mn)||1)*100))+'%')}
+function syncCtl(){
+ F.forEach(f=>{if(!f.k)return;$('#n-'+f.k).value=S[f.k];$('#r-'+f.k).value=S[f.k];fill($('#r-'+f.k));if(f.show)$('#w-'+f.k).hidden=!f.show(S)});
+ $('#cs').value=S.cs;$('#net').checked=S.net;
+}
+function loadPreset(k){pk=k;S={...PRE[k]};buildCtl();render()}
+$('#presets').addEventListener('click',e=>{const b=e.target.closest('button');if(b)loadPreset(b.dataset.k)});
+$('#reset').addEventListener('click',()=>loadPreset(pk));
+$('#fields').addEventListener('input',e=>{
+ const t=e.target,id=t.id;
+ if(id==='cs'){S.cs=t.value;syncCtl()}
+ else if(id==='net')S.net=t.checked;
+ else if(/^[nr]-/.test(id)){const k=id.slice(2),v=parseFloat(t.value);if(!isFinite(v))return;S[k]=Math.max(0,v);const o=$((id[0]==='n'?'#r-':'#n-')+k);if(o)o.value=S[k];fill($('#r-'+k))}
+ render();
+});
+function seg(id,fn){$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$(id).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));fn(b.dataset.v);render()})}
+seg('#unitSeg',v=>unit=v);seg('#baseSeg',v=>base=v);seg('#viewSeg',v=>view=v);
+$('#showRef').addEventListener('change',e=>{showRef=e.target.checked;render()});
+
+function finding(r){
+ const b=r[base],a=r.alt,d=(a.tot-b.tot),k=K(),pct=b.tot?Math.abs(d/b.tot*100).toFixed(1):'0';
+ const bn=base==='cur'?"today's PBM system":'a reformed PBM';
+ let s=Math.abs(d)<.005?`The alternative leaves total net spending unchanged against ${bn}.`:d<0?`The alternative cuts total net spending by <b>${fmt(-d*k)}</b> ${per()} (${pct}%) against ${bn}.`:`The alternative raises total net spending by <b>${fmt(d*k)}</b> ${per()} (${pct}%) against ${bn}.`;
+ const dP=(a.C-b.C)*k,dI=(a.ins-b.ins)*k;
+ if(dP*dI<0){const sh=Math.min(Math.abs(dP),Math.abs(dI));s+=` Patients pay ${fmt(Math.abs(dP))} ${dP<0?'less':'more'} and insurers ${fmt(Math.abs(dI))} ${dI<0?'less':'more'}, so ${fmt(sh)} is shifted between payers rather than saved.`}
+ else if(dP<-.005&&dI<-.005)s+=' Patients and insurers both pay less.';
+ else if(dP>.005&&dI>.005)s+=' Patients and insurers both pay more.';
+ return s;
+}
+function breakeven(){
+ const r=sim(S),reb=S.L*S.reb/100,Tb=r[base].tot,c=S.A+S.disp+S.adm;
+ return{k:reb>0?(c-Tb)/reb*100:null,adm:Tb-S.A-S.disp+r.alt.disc};
+}
+function render(){
+ const r=sim(S),k=K(),b=r[base],a=r.alt,d=a.tot-b.tot;
+ $('#yrBtn').textContent=`Per year (${S.N.toLocaleString('en-US')} Rx)`;
+ $('#find').innerHTML=finding(r);
+ const sys=showRef?['cur','ref','alt']:['cur','alt'];
+ $('#kpis').style.setProperty('--n',sys.length+1);
+ $('#kpis').innerHTML=sys.map(s=>`<div class="kpi ${s}"><span>${NAME[s]} total</span><strong>${fmt(r[s].tot*k)}</strong></div>`).join('')+`<div class="kpi d"><span>Alternative vs ${base==='cur'?'current':'reformed'}</span><strong>${sg(d*k)}</strong></div>`;
+ $('#stick').textContent=`Alternative vs ${base==='cur'?'current':'reformed'}: ${sg(d*k)} ${unit==='yr'?'per year':'per Rx'} total spend`;
+ drawFlow();bars(r);decomp(r);table(r);sens();
+}
+
+function drawFlow(){
+ const el=$('#flow'),W=el.clientWidth,H=el.clientHeight;if(!W)return;el.style.setProperty('--sys',`var(--${view})`);$('#flowNote').style.setProperty('--sys',`var(--${view})`);
+ const all=sim(S),r=all[view],k=K(),nar=W<560,alt=view==='alt';
+ const bw=Math.min(160,Math.max(104,W*.27)),bh=54,xl=bw/2+3,xr=W-bw/2-3,yt=bh/2+3,yb=H-bh/2-3,ym=H/2;
+ const COL={man:'#7c5cff',ins:'#2f7de1',ph:'#e8a33d',pt:'#d6457a',mid:alt?'var(--alt)':'var(--cur)'};const N={man:[xl,yt,'Manufacturer','net '+fmt(r.man*k)],ins:[xr,yt,nar?'Insurer':alt?'Insurer / purchaser':'Insurer / plan','net '+fmt(r.ins*k)],ph:[xl,yb,'Pharmacy','margin '+fmt(r.phM*k)],pt:[xr,yb,'Patient','pays '+fmt(r.C*k)],mid:alt?[xr,ym,'Administrator','paid '+fmt(r.mid*k)]:[W/2,ym,'PBM','keeps '+fmt(r.mid*k)]};
+ const E=alt?[['pt','ph','Cost-sharing',r.C],['ins','ph','Transparent reimbursement',r.toPh],['ins','mid','Service fees',S.adm],['man','ins','Negotiated discount',r.disc],['ph','man','Acquisition cost',S.A]]
+  :[['pt','ph','Cost-sharing',r.C],['ins','mid','Plan payment + fees',r.toMid],['mid','ph','Reimbursement',r.toPh],['man','mid','Rebate',r.reb],['mid','ins','Rebate pass-through',r.passed],['ph','man','Acquisition cost',S.A]];
+ const mx=Math.max(1e-9,...['cur','ref','alt'].flatMap(s=>{const q=all[s];return[q.C,q.toPh,q.toMid||0,q.reb||0,q.disc||0,S.A]}));
+ let g='';
+ E.forEach(([f,t,l,v])=>{
+  const[x1,y1]=N[f],[x2,y2]=N[t],dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy),ux=dx/len,uy=dy/len;
+  const tr=Math.min(bw/2/Math.max(Math.abs(ux),1e-6),bh/2/Math.max(Math.abs(uy),1e-6))+6;
+  const sx=x1+ux*tr,sy=y1+uy*tr,ex=x2-ux*tr,ey=y2-uy*tr,nx=-uy,ny=ux,bend=Math.min(34,len*.1);
+  const cx=(sx+ex)/2+nx*bend,cy=(sy+ey)/2+ny*bend,z=v<=.005,w=z?1.5:2+12*Math.sqrt(v/mx);
+  const tx=ex-cx,ty=ey-cy,tl=Math.hypot(tx,ty),ax=tx/tl,ay=ty/tl,ah=Math.max(10,w*1.7),px=ex-ax*ah*.9,py=ey-ay*ah*.9;
+  g+=`<path class="edge${z?' zero':''}" d="M${sx},${sy} Q${cx},${cy} ${px},${py}" stroke-width="${w}"/>`;
+  if(!z)g+=`<polygon class="head" points="${ex},${ey} ${ex-ax*ah-ay*ah*.6},${ey-ay*ah+ax*ah*.6} ${ex-ax*ah+ay*ah*.6},${ey-ay*ah-ax*ah*.6}"/>`;
+  const off=w/2+(nar?14:20),lx=.25*sx+.5*cx+.25*ex+nx*off,ly=.25*sy+.5*cy+.25*ey+ny*off;
+  g+=nar?`<text class="el v" x="${lx}" y="${ly+5}" text-anchor="middle">${z?'none':fmt(v*k)}</text>`:`<text class="el m" x="${lx}" y="${ly-4}" text-anchor="middle">${l}</text><text class="el v" x="${lx}" y="${ly+13}" text-anchor="middle">${z?'none':fmt(v*k)}</text>`;
+ });
+ Object.entries(N).forEach(([id,[x,y,n,s]])=>{g+=`<g class="node"><rect x="${x-bw/2}" y="${y-bh/2}" width="${bw}" height="${bh}" rx="10"/><rect class="bar" x="${x-bw/2}" y="${y-bh/2}" width="${bw}" height="5" rx="2.5" fill="${COL[id]}"/><text class="nm" x="${x}" y="${y-1}" text-anchor="middle">${n}</text><text class="sb" x="${x}" y="${y+17}" text-anchor="middle">${s}</text></g>`});
+ el.innerHTML=`<svg viewBox="0 0 ${W} ${H}">${g}</svg>`;
+ $('#flowList').innerHTML=E.map(([f,t,l,v])=>`<li><span>${l}: ${N[f][2]} → ${N[t][2]}</span><b>${fmt(v*k)}</b></li>`).join('');
+ $('#flowNote').innerHTML=alt?'<strong>Eliminated:</strong> spread pricing and retained rebates. <strong>Modified:</strong> pharmacies paid acquisition cost plus a dispensing fee; discounts flow straight to the purchasing entity. <strong>Preserved:</strong> claims processing (administrative service provider) and coverage advice (clinical committee).'
+  :view==='ref'?'<strong>Reformed PBM:</strong> the PBM still runs claims, formulary and negotiation, but passes 100% of rebates through, charges no spread, and is paid a flat fee.'
+  :'<strong>Current PBM:</strong> the PBM sits between every money flow, earning the spread, an admin fee and any rebate it keeps. Medication travels separately: manufacturer → wholesaler → pharmacy → patient.';
+}
+
+function bars(r){
+ const sys=showRef?['cur','ref','alt']:['cur','alt'],k=K();
+ $('#legend').innerHTML=sys.map(s=>`<span><i class="c-${s}"></i>${NAME[s]}</span>`).join('');
+ const M=[['Patient out-of-pocket','C'],['Insurer net drug spending','ins'],['Pharmacy gross margin','phM'],['Manufacturer net revenue','man'],['PBM / administrator compensation','mid'],['Total net expenditure','tot']];
+ $('#bars').innerHTML=M.map(([l,f])=>{const mx=Math.max(1e-9,...sys.map(s=>Math.abs(r[s][f])));return`<div class="brow"><h4>${l}</h4>`+sys.map(s=>{const v=r[s][f];return`<div class="bl"><span>${NAME[s].replace(' PBM','')}</span><span class="t"><i class="c-${s}${v<0?' n':''}" style="width:${Math.abs(v)/mx*100}%"></i></span><span class="v">${fmt(v*k)}</span></div>`}).join('')+'</div>'}).join('');
+}
+function divRows(rows,el,sumIdx){
+ const mx=Math.max(1e-9,...rows.map(x=>Math.abs(x[1])));
+ $(el).innerHTML=rows.map(([l,v],i)=>{const w=Math.abs(v)/mx*50;return`<div class="dv${i===sumIdx?' sum':''}"><span>${l}</span><span class="t"><i class="${v<0?'dn':'up'}" style="${v<0?`right:50%`:`left:50%`};width:${w}%"></i></span><span class="v">${sg(v*K())}</span></div>`}).join('');
+}
+function decomp(r){
+ const b=r[base],a=r.alt;
+ $('#decTitle').textContent=`Where the change comes from: alternative vs ${base==='cur'?'current':'reformed'}`;
+ divRows([['Intermediary pay',a.mid-b.mid],['Pharmacy margin',a.phM-b.phM],['Manufacturer net',a.man-b.man],['Total spending',a.tot-b.tot]],'#dec',3);
+ divRows([['Patients pay',a.C-b.C],['Insurers pay',a.ins-b.ins]],'#pay',-1);
+}
+function table(r){
+ const k=K(),R=[['Patient out-of-pocket','C'],['Insurer net spending','ins'],['Pharmacy revenue','phRev'],['Pharmacy gross margin','phM'],['Manufacturer net revenue','man'],['PBM / admin compensation','mid'],['Total net expenditure','tot']];
+ const sys=showRef?['cur','ref','alt']:['cur','alt'];
+ $('#tbl').innerHTML=`<thead><tr><th>${unit==='yr'?'Per year':'Per Rx'}</th>${sys.map(s=>`<th>${NAME[s].replace(' PBM','')}</th>`).join('')}<th>Change</th></tr></thead><tbody>`+R.map(([l,f])=>`<tr class="${f==='tot'?'tot':''}"><td>${l}</td>${sys.map(s=>`<td>${fmt(r[s][f]*k)}</td>`).join('')}<td>${sg((r.alt[f]-r[base][f])*k)}</td></tr>`).join('')+'</tbody>';
+}
+
+function ticks(lo,hi,n){const sp=hi-lo||1,s0=sp/n,m=10**Math.floor(Math.log10(s0)),e=s0/m,st=(e>=7.5?10:e>=3.5?5:e>=1.5?2:1)*m,o=[];for(let v=Math.floor(lo/st+1e-9)*st;v<hi+st*.999;v+=st)o.push(+v.toPrecision(12));return o}
+function sens(){
+ const k=K(),el=$('#be'),W=el.clientWidth,H=el.clientHeight,be=breakeven();
+ const muls=[[.5,'half'],[1,'as set'],[2,'double']],xs=[];for(let x=30;x<=150;x+=5)xs.push(x);
+ const ser=muls.map(([m])=>xs.map(x=>sav({...S,power:x,adm:S.adm*m})*k));
+ $('#beLeg').innerHTML=muls.map(([m,l],i)=>`<span><i style="background:${i===1?'var(--ink)':'var(--ref)'};height:${i===1?4:2}px"></i>Admin cost ${l} (${fmt(S.adm*m*k)})</span>`).join('');
+ if(W){
+  const all=ser.flat().concat(0),lo=Math.min(...all),hi=Math.max(...all),tk=ticks(lo,hi,5),y0=tk[0],y1=tk[tk.length-1];
+  const ml=W<480?52:64,mr=12,mt=10,mb=34,X=x=>ml+(x-30)/120*(W-ml-mr),Y=v=>mt+(1-(v-y0)/((y1-y0)||1))*(H-mt-mb);
+  let g=tk.map(t=>`<line class="ax" x1="${ml}" x2="${W-mr}" y1="${Y(t)}" y2="${Y(t)}"/><text x="${ml-6}" y="${Y(t)+4}" text-anchor="end" font-size="13">${fmt(t,0)}</text>`).join('');
+  g+=[30,60,90,120,150].map(x=>`<text x="${X(x)}" y="${H-12}" text-anchor="middle" font-size="13">${x}%</text>`).join('');
+  g+=`<line class="zl" x1="${ml}" x2="${W-mr}" y1="${Y(0)}" y2="${Y(0)}"/>`;
+  ser.forEach((s,i)=>{g+=`<path class="ln${i===1?' main':''}" d="${s.map((v,j)=>(j?'L':'M')+X(xs[j])+','+Y(v)).join('')}"/>`});
+  const cv=sav(S)*k;g+=`<circle cx="${X(Math.min(150,Math.max(30,S.power)))}" cy="${Y(cv)}" r="8" fill="var(--card)" stroke="var(--alt)" stroke-width="4"/>`;
+  g+=`<text x="${ml+8}" y="${mt+16}" font-size="13">Saves money above the line</text>`;
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Savings versus negotiating power">${g}</svg>`;
+ }
+ const bn=base==='cur'?'current':'reformed';
+ $('#beNote').textContent=(be.k===null?`This drug has no rebate, so negotiating power has no effect; the alternative saves money only if its admin cost stays below ${fmt(be.adm)} per prescription (now ${fmt(S.adm)}).`
+  :`Breaks even against the ${bn} system at ${be.k.toFixed(0)}% of today's rebate (set to ${S.power}%), or at an admin cost of ${fmt(be.adm)} per prescription (set to ${fmt(S.adm)}). Ringed dot: current settings. Horizontal axis: negotiating power.`);
+ // robustness
+ let seed=12345;const rnd=()=>(seed=seed*16807%2147483647)/2147483647,keys=['L','A','R','reb','pt','spread','fee','flat','power','adm','disp'],out=[];
+ for(let i=0;i<1500;i++){const q={...S};keys.forEach(x=>q[x]=S[x]*(.7+.6*rnd()));q.pt=Math.min(100,q.pt);out.push(sav(q))}
+ out.sort((x,y)=>x-y);const win=out.filter(v=>v>0).length/out.length;
+ $('#robBig').textContent=Math.round(win*100)+'%';
+ $('#robTxt').innerHTML=`of scenarios where the alternative costs less than the ${bn} system. In the middle 80% of scenarios, savings run from ${fmt(out[150]*k)} to ${fmt(out[1349]*k)} ${unit==='yr'?'per year':'per prescription'} (a negative saving means the alternative costs more).`;
+ // tornado
+ const L={L:'List price',A:'Acquisition cost',R:'Pharmacy reimbursement',reb:'Rebate %',pt:'Pass-through %',spread:'Spread',fee:'PBM admin fee',flat:'Reformed flat fee',power:'Negotiating power',adm:'Alternative admin cost',disp:'Dispensing fee'};
+ const s0=sav(S),rows=Object.keys(L).map(x=>{const lo=sav({...S,[x]:S[x]*.75}),hi=sav({...S,[x]:x==='pt'?Math.min(100,S[x]*1.25):S[x]*1.25});return[x,lo,hi]}).filter(z=>Math.abs(z[1]-z[2])>1e-6).sort((p,q)=>Math.abs(q[2]-q[1])-Math.abs(p[2]-p[1]));
+ const vals=rows.flatMap(z=>[z[1],z[2]]).concat(0,s0),a=Math.min(...vals),b=Math.max(...vals),P=v=>((v-a)/((b-a)||1))*100;
+ $('#torn').innerHTML=rows.map(([x,lo,hi])=>{const l=Math.min(lo,hi),h=Math.max(lo,hi);return`<div class="tr"><span>${L[x]}</span><span class="t"><s style="left:${P(0)}%"></s><i style="left:${P(l)}%;width:${Math.max(.5,P(h)-P(l))}%"></i><u style="left:calc(${P(s0)}% - 1px)"></u></span></div><div class="tr"><span></span><span class="lab" style="font-size:13px;margin-top:-4px">${fmt(l*k)} to ${fmt(h*k)} saved</span></div>`}).join('')||'<p class="note">No inputs change the result.</p>';
+}
+buildCtl();render();
+const ro=new ResizeObserver(()=>{drawFlow();sens()});ro.observe($('#flow'));ro.observe($('#be'));
+}
+</script>
+</body>
+</html>
