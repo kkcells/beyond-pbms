@@ -290,9 +290,9 @@ Total = patient + insurer
 {
 const PRE={
  generic:{name:'Generic',note:'A common generic. The PBM earns a spread over a low pharmacy reimbursement; no manufacturer rebate.',L:30,A:4,R:7,reb:0,pt:85,spread:2.2,fee:1.5,flat:2,power:100,adm:1.5,disp:10.5,cs:'copay',copay:5,coins:25,net:true,N:20000},
- brand:{name:'Brand',note:'A rebated brand drug. Coinsurance is charged on the pre-rebate list price.',L:600,A:585,R:592,reb:35,pt:85,spread:4,fee:2.5,flat:4,power:90,adm:4,disp:10.5,cs:'coins',copay:40,coins:25,net:true,N:5000},
+ brand:{name:'Brand',note:'A rebated brand drug. Coinsurance is charged on the pre-rebate list price. The alternative assumes collective negotiation (as in Germany or Australia) matches today\'s rebate.',L:600,A:585,R:592,reb:35,pt:80,spread:10,fee:3,flat:4,power:100,adm:4,disp:10.5,cs:'coins',copay:40,coins:25,net:true,N:5000},
  sgen:{name:'Specialty generic',note:'Imatinib-like. FTC (2025): PBM-affiliated pharmacies were paid about $4,433 against a NADAC of $144 per 30-day prescription.',L:4500,A:144,R:4433,reb:0,pt:85,spread:0,fee:3,flat:4,power:100,adm:6,disp:75,cs:'coins',copay:100,coins:20,net:true,N:300},
- sbrand:{name:'Specialty brand',note:'A high-cost rebated biologic. Rebates are large and mostly passed through.',L:7000,A:6830,R:6860,reb:40,pt:90,spread:0,fee:4,flat:6,power:90,adm:8,disp:50,cs:'coins',copay:150,coins:20,net:true,N:300}
+ sbrand:{name:'Specialty brand',note:'A high-cost rebated biologic. Rebates are large and mostly passed through.',L:7000,A:6830,R:6860,reb:40,pt:85,spread:0,fee:4,flat:6,power:100,adm:8,disp:50,cs:'coins',copay:150,coins:20,net:true,N:300}
 };
 const $=s=>document.querySelector(s);
 let pk='brand',S={...PRE.brand},view='cur',unit='rx',base='cur',showRef=true;
